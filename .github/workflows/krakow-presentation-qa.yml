@@ -1,0 +1,74 @@
+name: Test and capture the Kraków presentation
+on:
+  push:
+    branches: [krakow-presentation-qa]
+    paths: [src/**, index.html, public/art/**, qa-output/presentation.cjs, .github/workflows/krakow-presentation-qa.yml]
+permissions:
+  contents: write
+concurrency:
+  group: krakow-presentation-preflight
+  cancel-in-progress: true
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+        env:
+          VITE_SITE_URL: https://olgaiv39.github.io/advent-of-slop-16-interactive-map
+      - name: Install Chromium test driver in the temporary runner directory
+        run: |
+          npm install --prefix "$RUNNER_TEMP/krakow-browser" playwright
+          echo "NODE_PATH=$RUNNER_TEMP/krakow-browser/node_modules" >> "$GITHUB_ENV"
+          if command -v google-chrome >/dev/null; then
+            echo "CHROME_BIN=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          else
+            "$RUNNER_TEMP/krakow-browser/node_modules/.bin/playwright" install --with-deps chromium
+          fi
+      - name: Exercise all seven puzzles and the postcard in Chromium
+        run: |
+          mkdir -p "$RUNNER_TEMP/krakow-www/advent-of-slop-16-interactive-map"
+          cp -a dist/. "$RUNNER_TEMP/krakow-www/advent-of-slop-16-interactive-map/"
+          python3 -m http.server 4173 --bind 127.0.0.1 --directory "$RUNNER_TEMP/krakow-www" > /tmp/krakow-preview.log 2>&1 &
+          prod=$!
+          pnpm dev --host 127.0.0.1 --port 5173 > /tmp/krakow-dev.log 2>&1 &
+          dev=$!
+          trap 'kill "$prod" "$dev" 2>/dev/null || true' EXIT
+          for i in {1..20}; do
+            if curl -fsS http://127.0.0.1:4173/advent-of-slop-16-interactive-map/ >/dev/null &&
+               curl -fsS http://127.0.0.1:5173/ >/dev/null; then break; fi
+            sleep 1
+          done
+          DEV_URL=http://127.0.0.1:5173/ timeout 230s node qa-output/presentation.cjs
+      - name: Stage browser screenshots and the exact postcard
+        run: |
+          mkdir -p qa-output/parts
+          find qa-output/parts -type f -delete
+          split -b 500000 -d -a 3 qa-output/winter-postcard-text-free.png qa-output/parts/text-free-
+          split -b 500000 -d -a 3 public/preview.png qa-output/parts/preview-
+          sha256sum public/preview.png qa-output/winter-postcard.png qa-output/winter-postcard-text-free.png > qa-output/sha256.txt
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add public/preview.png qa-output/*.jpg qa-output/parts qa-output/sha256.txt
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'Capture the illuminated Kraków preview and text-free postcard'
+          git push origin HEAD:krakow-presentation-qa
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
+        with:
+          name: Krakow-illuminated-preview-and-postcards
+          path: |
+            public/preview.png
+            qa-output/winter-postcard.png
+            qa-output/winter-postcard-text-free.png
+            qa-output/opening-desktop.jpg
+            qa-output/opening-mobile.jpg
+          if-no-files-found: error
+          retention-days: 7
