@@ -1,2 +1,3 @@
-fbe94e06b186a1110d2c79d75b2a7b64183efb0e9a3985c3e3d2587f4cc867c8  public/preview.png
+ea6a46725a21d8738645abe5cefb5cafef7128e516b5fd75c452f34774b0f237  public/preview.png
 d9f5acaccbf14b603f68b4a919011b14f27c23bb9c41fdd2bce163aa86b8bbb4  qa-output/winter-postcard.png
+af19e6e8144f344d18e1dc9847b29dcff6c16e6be3ef30c33ec573da8a0274e5  qa-output/winter-postcard-text-free.png
