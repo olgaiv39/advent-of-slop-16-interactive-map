@@ -299,3 +299,15 @@ dialog h2 {font:400 clamp(2rem,4.2vw,3.4rem)/1 var(--serif);letter-spacing:-.067
 .scene-effects[data-effect="castle"]::before {inset:61% 10% 4% 46%;background:linear-gradient(72deg,#b89ac271 10%,#e09a517b 24%,#d1ac608e 24% 40%,#4579b67f 40% 67%,#ad5d707f 67% 84%,#edbb6a72 84%);clip-path:polygon(21% 0,73% 0,100% 79%,0 100%);mix-blend-mode:screen;transform:skewX(-22deg)}
 .scene-effects[data-effect="den"]::before {inset:49% 3% 3% 35%;background:repeating-linear-gradient(175deg,transparent 0 13%,#efbe7875 14%,transparent 17%);mask-image:radial-gradient(ellipse,#000,transparent 73%);}
 .scene-effects[data-effect="den"]::after {left:52%;top:52%;width:7px;height:7px;background:#ffe0a2;filter:blur(1px);border-radius:50%;box-shadow:0 0 13px #ffce73}
+
+.map-caption .map-names,.map-caption .map-credit {pointer-events:auto}
+.map-names {display:block;min-height:2rem;margin-top:.3rem;padding:.1rem 0;border:0;background:none;color:var(--gold);font-size:.77rem;text-decoration:underline;text-underline-offset:.2em}
+.map-names[aria-pressed="true"] {color:#fff3d4}
+.map-credit {display:block;color:#aab8c5;font:.55rem/1.35 var(--mono);letter-spacing:0}
+.postcard-sample {max-height:17rem;object-fit:contain;background:#14233a}
+@media (min-width:1000px) {
+  .ending {justify-items:start;padding-left:clamp(1rem,3vw,3rem)}
+  .ending-card {max-width:min(28vw,28rem);padding:1rem}
+  .ending-card h1 {font-size:clamp(1.95rem,3.8vw,4rem)}
+  .ending-card p:not(.overline) {font-size:1rem}
+}

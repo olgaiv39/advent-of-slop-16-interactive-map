@@ -1,32 +1,16 @@
-import { landmarkPositions, sites } from './places';
+import { sites } from './places';
+import {
+  citySize, landmarkPositions, route, streetNames, windows, riverside,
+  smoke, walkers, carriageWay, dragonWay,
+} from './city-layout';
 
 type Camera = { x: number; y: number; z: number };
 type Pointer = {x:number;y:number};
-const W=1536;
-const H=1024;
+const {width:W,height:H}=citySize;
 const clamp=(value:number,min:number,max:number)=>Math.max(min,Math.min(max,value));
-// Registered against the painted master, in fractions of the original canvas.
-const windows: [number,number][][] = [
-  [[.209,.538],[.22,.54],[.236,.559],[.25,.573],[.275,.567],[.297,.583],[.31,.597],[.22,.602],[.267,.606]],
-  [[.33,.53],[.356,.537],[.381,.543],[.414,.549],[.446,.551],[.49,.556],[.527,.565],[.554,.57],[.58,.565]],
-  [[.701,.356],[.697,.384],[.699,.418],[.727,.407],[.727,.442],[.731,.481],[.741,.535],[.761,.497],[.789,.473]],
-  [[.844,.218],[.851,.233],[.842,.237],[.803,.282],[.787,.302],[.769,.319],[.752,.342],[.824,.248]],
-  [[.873,.091],[.889,.1],[.906,.108],[.918,.114],[.929,.114],[.942,.106],[.951,.079],[.88,.063]],
-  [[.269,.767],[.293,.778],[.343,.749],[.361,.791],[.404,.761],[.444,.765],[.476,.781],[.51,.788],[.534,.756],[.581,.778]],
-  [[.126,.925],[.11,.945],[.097,.952],[.074,.943],[.165,.947],[.189,.957],[.242,.968],[.338,.978]],
-];
-const streets=[[.895,.11],[.849,.21],[.778,.32],[.718,.495],[.602,.592],[.474,.631],[.366,.64],[.271,.719],[.251,.839],[.14,.91]];
 const snow = Array.from({length:92},(_,i)=>({
   x:(i*0.61803398875)%1, y:(i*0.75487766)%1, z:(i%4+1)/4, phase:i*1.894,
 }));
-const smoke=[[.161,.457],[.231,.395],[.388,.317],[.565,.285],[.83,.396],[.548,.696],[.383,.687],[.195,.758],[.865,.318]];
-const walkers=[
-  { from:[.18,.564], to:[.382,.639], speed:0.023, phase:.23, coat:'#722f36' },
-  { from:[.606,.592], to:[.709,.559], speed:0.019, phase:.71, coat:'#394b57' },
-  { from:[.751,.528], to:[.805,.449], speed:0.032, phase:.03, coat:'#405443' },
-  { from:[.306,.718], to:[.246,.856], speed:0.025, phase:.53, coat:'#7b5b3e' },
-  { from:[.808,.266], to:[.862,.231], speed:0.031, phase:.57, coat:'#604558' },
-];
 function glow(ctx:CanvasRenderingContext2D,x:number,y:number,r:number,color:string,base:number) {
   const gradient=ctx.createRadialGradient(x,y,0,x,y,r);
   gradient.addColorStop(0,color);
@@ -55,8 +39,9 @@ function water(ctx:CanvasRenderingContext2D,level:number,time:number) {
   ctx.save();
   ctx.globalCompositeOperation='screen';
   for(let i=0;i<29;i++){
-    const x=(((i*0.6180339)%1)*0.78+0.125)*W;
-    const y=H*(1-0.155*(x/W)+(i%5)*0.009);
+    const [nx,ny]=riverside[i%riverside.length]!;
+    const x=(nx+(i%5-2)*.012)*W;
+    const y=(ny+(i%4)*.005)*H;
     ctx.globalAlpha=level*(0.13+0.09*Math.sin(time*1.7+i));
     ctx.fillStyle=i%4?'#d79359':'#ffd584';
     ctx.fillRect(x+Math.sin(time+i)*4,y,3+i%6*1.8,1.3);
@@ -95,6 +80,7 @@ export class WinterWorld {
   private tiles:HTMLButtonElement[]=[];
   found:boolean[]=Array<boolean>(7).fill(false);
   calm=false;
+  showStreetNames=false;
   active=true;
   onZoom?: (value:number)=>void;
   constructor(private canvas:HTMLCanvasElement,private area:HTMLElement) {
@@ -106,8 +92,8 @@ export class WinterWorld {
       this.still.width=W;
       this.still.height=H;
       this.backdrop.width=255;
-      this.backdrop.height=170;
-      this.backdrop.getContext('2d')?.drawImage(this.image,0,0,255,170);
+      this.backdrop.height=Math.round(255*H/W);
+      this.backdrop.getContext('2d')?.drawImage(this.image,0,0,this.backdrop.width,this.backdrop.height);
       this.ready=true;
       this.paint(0);
       this.start();
@@ -201,7 +187,7 @@ export class WinterWorld {
     this.entrance=true;
     if(!this.fit) return;
     const wide=this.width>720;
-    this.target={x:W*(wide?.44:.56),y:H*.48,z:Math.max(this.width/W,this.height/H)/this.fit*(wide?1.16:1.04)};
+    this.target={x:W*.53,y:H*(wide?.36:.48),z:Math.max(this.width/W,this.height/H)/this.fit*(wide?1.03:1.02)};
     this.bound();
     this.camera={...this.target};
     this.start();
@@ -215,17 +201,17 @@ export class WinterWorld {
   }
   explore() {
     this.overview();
-    if(this.width < 610 && this.height > this.width*1.18) {
-      this.target={x:W*.43,y:H*.53,z:2.25};
-      this.bound();
-      this.camera={...this.target};
-    }
+    if(!this.width || !this.height) return;
+    const portrait=this.width < 610 && this.height > this.width*1.18;
+    this.target={x:W*.49,y:H*.43,z:portrait?1.32:1.43};
+    this.bound();
+    if(this.calm) this.camera={...this.target};
     this.start();
   }
   focus(id:number) {
     this.entrance=false;
     const [x,y]=landmarkPositions[id]!;
-    this.target={x:x*W,y:y*H,z:clamp(Math.max(1.9,Math.max(this.width/W,this.height/H)/this.fit),1.9,2.7)};
+    this.target={x:x*W,y:y*H,z:clamp(Math.max(2.05,Math.max(this.width/W,this.height/H)/this.fit),2.05,3.3)};
     this.bound();
     this.onZoom?.(this.target.z);
     this.start();
@@ -245,7 +231,7 @@ export class WinterWorld {
   finale(time:number,light=6) {
     this.ending=time;
     this.finalLight=light<0?6:light;
-    if(!this.dragon.getAttribute('src')) this.dragon.src='./art/dragon.webp';
+    if(time>=0 && !this.dragon.getAttribute('src')) this.dragon.src='./art/dragon.webp';
     this.start();
   }
   private start() {
@@ -313,6 +299,9 @@ export class WinterWorld {
       tile.hidden=px<13||px>this.width-13||py<13||py>this.height-13;
       tile.style.transform=`translate3d(${px.toFixed(2)}px,${py.toFixed(2)}px,0) translate(-50%,-50%)`;
     }
+    if(this.showStreetNames && this.area.classList.contains('interactive')) {
+      this.drawStreetNames(ctx,tx,ty,scale);
+    }
     if(!this.calm) this.flurries(ctx,time,dramatic);
   }
   private activity(ctx:CanvasRenderingContext2D,time:number,count:number) {
@@ -343,8 +332,9 @@ export class WinterWorld {
     });
     const journey=(time*.015+.35)%2;
     const distance=journey>1?2-journey:journey;
-    const cx=(.333+distance*.21)*W;
-    const cy=(.645-distance*.035)*H;
+    const [departure,arrival]=carriageWay;
+    const cx=(departure[0]+(arrival[0]-departure[0])*distance)*W;
+    const cy=(departure[1]+(arrival[1]-departure[1])*distance)*H;
     ctx.translate(cx,cy);
     ctx.scale(journey>1?-1:1,1);
     ctx.fillStyle='#523c35';ctx.fillRect(-18,-10,17,9);
@@ -371,7 +361,7 @@ export class WinterWorld {
       ctx.save();
       ctx.strokeStyle='rgba(25,42,60,.55)';ctx.lineWidth=1.2;
       for(let i=0;i<4;i++){
-        const x=(.31+progress*.55+i*.014)*W,y=(.24-progress*.16+i*.01)*H;
+        const x=(.24+progress*.54+i*.014)*W,y=(.20-progress*.14+i*.01)*H;
         const flap=1+Math.sin(time*11+i)*3;
         ctx.beginPath();ctx.moveTo(x-4,y-flap);ctx.quadraticCurveTo(x-2,y-3,x,y);ctx.quadraticCurveTo(x+2,y-3,x+4,y-flap);ctx.stroke();
       }
@@ -381,12 +371,12 @@ export class WinterWorld {
   private cinematic(ctx:CanvasRenderingContext2D,elapsed:number) {
     ctx.save();
     const progress=clamp((elapsed-2)/11,0,1);
-    const length=Math.floor(progress*(streets.length-1))+1;
+    const length=Math.floor(progress*(route.length-1))+1;
     ctx.beginPath();
-    streets.slice(0,length).forEach(([x,y],i)=>{if(i===0) ctx.moveTo(x!*W,y!*H);else ctx.lineTo(x!*W,y!*H);});
-    const from=streets[length-1]!;
-    const to=streets[length]??from;
-    const mix=progress*(streets.length-1)-length+1;
+    route.slice(0,length).forEach(([x,y],i)=>{if(i===0) ctx.moveTo(x!*W,y!*H);else ctx.lineTo(x!*W,y!*H);});
+    const from=route[length-1]!;
+    const to=route[length]??from;
+    const mix=progress*(route.length-1)-length+1;
     const tip=[(from[0]!+(to[0]!-from[0]!)*mix)*W,(from[1]!+(to[1]!-from[1]!)*mix)*H];
     ctx.lineTo(tip[0]!,tip[1]!);
     ctx.globalCompositeOperation='screen';
@@ -407,9 +397,43 @@ export class WinterWorld {
       const w=148;
       const h=w*this.dragon.naturalHeight/this.dragon.naturalWidth;
       ctx.globalAlpha=Math.min(1,t*8,(1-t)*7);
-      ctx.drawImage(this.dragon,(.12+t*.65)*W,(.68-Math.sin(t*Math.PI)*.17-t*.14)*H,w,h);
+      const [start,control,end]=dragonWay;
+      const inverse=1-t;
+      const x=inverse*inverse*start[0]+2*inverse*t*control[0]+t*t*end[0];
+      const y=inverse*inverse*start[1]+2*inverse*t*control[1]+t*t*end[1];
+      ctx.drawImage(this.dragon,x*W-w/2,y*H-h/2,w,h);
       ctx.globalAlpha=1;
     }
+  }
+  private drawStreetNames(ctx:CanvasRenderingContext2D,tx:number,ty:number,scale:number) {
+    ctx.save();
+    ctx.font='600 11px system-ui, sans-serif';
+    ctx.textBaseline='middle';
+    const placed: {left:number;top:number;right:number;bottom:number}[]=[];
+    for(const entry of streetNames){
+      const x=tx+entry.at[0]*W*scale;
+      const y=ty+entry.at[1]*H*scale;
+      if(x<8||x>this.width-8||y<8||y>this.height-8) continue;
+      const width=ctx.measureText(entry.name).width+14;
+      const shelf=entry.side==='west' ? x-width-13 : x+13;
+      const left=clamp(shelf,5,this.width-width-5);
+      const top=clamp(y+entry.offset-10,4,this.height-23);
+      const box={left,top,right:left+width,bottom:top+20};
+      if(placed.some(p=>box.left<p.right+4&&box.right>p.left-4&&box.top<p.bottom+3&&box.bottom>p.top-3))continue;
+      placed.push(box);
+      ctx.strokeStyle='#e7c688ba';
+      ctx.lineWidth=.85;
+      ctx.beginPath();
+      ctx.moveTo(x,y);
+      ctx.lineTo(entry.side==='west'?box.right:box.left,top+10);
+      ctx.stroke();
+      ctx.fillStyle='#122137e8';
+      ctx.fillRect(left,top,width,20);
+      ctx.strokeRect(left,top,width,20);
+      ctx.fillStyle='#f8e9c6';
+      ctx.fillText(entry.name,left+7,top+10);
+    }
+    ctx.restore();
   }
   private flurries(ctx:CanvasRenderingContext2D,time:number,denser:boolean) {
     const count=this.width<700?48:78;
@@ -431,35 +455,56 @@ export class WinterWorld {
     output.height=1600;
     const c=output.getContext('2d');
     if(!c) return;
-    c.scale(2400/W,1600/H);
+    const width=output.width;
+    const height=output.height;
+    const paper=c.createLinearGradient(0,0,width,height);
+    paper.addColorStop(0,'#1d334c');
+    paper.addColorStop(1,'#0c1829');
+    c.fillStyle=paper;
+    c.fillRect(0,0,width,height);
+    const cover=Math.max(width/W,height/H);
+    c.globalAlpha=.15;
+    c.drawImage(this.backdrop,(width-W*cover)/2,(height-H*cover)/2,W*cover,H*cover);
+    c.globalAlpha=1;
+    const margin=64;
+    const artScale=(height-margin*2)/H;
+    const artWidth=W*artScale;
+    const artLeft=includeText?margin:(width-artWidth)/2;
+    c.save();
+    c.translate(artLeft,margin);
+    c.scale(artScale,artScale);
     paintedCity(c,this.image,Array<boolean>(7).fill(true),1,0);
-    const border=c.createLinearGradient(0,0,0,H);
-    border.addColorStop(0,'#14223bd1');
-    border.addColorStop(.24,'#14223b00');
-    border.addColorStop(.75,'#14223b00');
-    border.addColorStop(1,'#121c32e5');
-    c.fillStyle=border;
-    c.fillRect(0,0,W,H);
+    c.restore();
     c.strokeStyle='#e7c688';
     c.lineWidth=2;
-    c.strokeRect(23,23,W-46,H-46);
+    c.strokeRect(25,25,width-50,height-50);
+    c.strokeRect(artLeft,margin,artWidth,height-margin*2);
     c.lineWidth=.85;
-    c.strokeRect(31,31,W-62,H-62);
+    c.strokeRect(35,35,width-70,height-70);
     c.strokeStyle='#efdbac';
-    for(const [x,y] of [[48,48],[W-48,48],[48,H-48],[W-48,H-48]]){
+    for(const [x,y] of [[47,47],[width-47,47],[47,height-47],[width-47,height-47]]){
       c.beginPath();c.moveTo(x!-9,y!);c.lineTo(x!,y!-12);c.lineTo(x!+9,y!);c.lineTo(x!,y!+12);c.closePath();c.stroke();
     }
     if(includeText) {
+      const blank=width-artLeft-artWidth-margin;
+      const center=artLeft+artWidth+blank/2;
       c.textAlign='center';
-      c.shadowColor='#14213b';
-      c.shadowBlur=12;
+      c.fillStyle='#e7c688';
+      c.font='23px Georgia';
+      c.fillText('KRAKÓW · WINTER’S EVE',center,452);
       c.fillStyle='#f9ebce';
-      c.font='56px Georgia';
-      c.fillText('The Seven Lights of Kraków',W/2,106);
-      c.font='italic 31px Georgia';
-      c.fillText('Wesołych Świąt',W/2,H-66);
-      c.font='13px Georgia';
-      c.fillText('A Winter’s Tale · Advent of AI Slop 2026',W/2,H-43);
+      c.font='105px Georgia';
+      c.fillText('The Seven Lights',center,618,blank-100);
+      c.font='italic 103px Georgia';
+      c.fillText('of Kraków',center,725,blank-100);
+      c.font='italic 42px Georgia';
+      c.fillText('A Winter’s Tale',center,825);
+      c.beginPath();c.moveTo(center-130,902);c.lineTo(center+130,902);c.stroke();
+      c.fillStyle='#f3d9a1';
+      c.font='italic 69px Georgia';
+      c.fillText('Wesołych Świąt',center,1072,blank-100);
+      c.font='21px Georgia';
+      c.fillText('Advent of AI Slop · Day 16',center,1408);
     }
     return new Promise<Blob|undefined>(resolve=>output.toBlob(blob=>resolve(blob??undefined),'image/png'));
   }
