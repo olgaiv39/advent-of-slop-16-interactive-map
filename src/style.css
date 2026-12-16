@@ -85,6 +85,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,.
 .map-caption p { font: italic 1.08rem/1.25 var(--serif); margin: .25rem 0 0 }
 .map-tools { display: flex; position: absolute; right: 1.15rem; bottom: 1.05rem; pointer-events: auto; box-shadow: 0 3px 20px #11192f5c; }
 .map-tools button { width: 2.65rem; height: 2.65rem; background: #102037ec; border: 1px solid var(--line); font: 1.25rem var(--serif) }
+.map-tools button svg {width:17px;height:17px;margin:auto}
 .map-tools button:hover { background: #27394b }
 .map-ending { position: absolute; bottom: 1.05rem; left: 1.2rem; pointer-events: auto; display: flex; flex-wrap: wrap; gap: .4rem }
 .travelling .map-marker { opacity: .1; transition: opacity .27s }

@@ -63,18 +63,22 @@ function water(ctx:CanvasRenderingContext2D,level:number,time:number) {
   }
   ctx.restore();
 }
-function paintedCity(ctx:CanvasRenderingContext2D,img:HTMLImageElement,found:boolean[],level:number,time:number) {
+function paintedCity(ctx:CanvasRenderingContext2D,img:HTMLImageElement,found:boolean[],level:number,time:number,reflections=true) {
   ctx.drawImage(img,0,0,W,H);
   ctx.fillStyle=`rgba(12,27,60,${0.27-0.19*level})`;
   ctx.fillRect(0,0,W,H);
   found.forEach((lit,i)=>{if(lit) lightRegion(ctx,i,1,time);});
-  water(ctx,level,time);
+  if(reflections) water(ctx,level,time);
 }
 
 export class WinterWorld {
   private ctx:CanvasRenderingContext2D;
   private image=new Image();
   private dragon=new Image();
+  private still=document.createElement('canvas');
+  private backdrop=document.createElement('canvas');
+  private paintedKey='';
+  private finalLight=6;
   private ready=false;
   private camera:Camera={x:W/2,y:H/2,z:1};
   private target:Camera={...this.camera};
@@ -98,7 +102,16 @@ export class WinterWorld {
     if(!ctx) throw new Error('Canvas 2D unavailable');
     this.ctx=ctx;
     this.image.src='./art/krakow.webp';
-    this.image.onload=()=>{this.ready=true;this.paint(0);this.start();};
+    this.image.onload=()=>{
+      this.still.width=W;
+      this.still.height=H;
+      this.backdrop.width=255;
+      this.backdrop.height=170;
+      this.backdrop.getContext('2d')?.drawImage(this.image,0,0,255,170);
+      this.ready=true;
+      this.paint(0);
+      this.start();
+    };
     new ResizeObserver(()=>this.resize()).observe(area);
     area.addEventListener('pointerdown',this.down);
     area.addEventListener('pointermove',this.move);
@@ -200,6 +213,15 @@ export class WinterWorld {
     this.onZoom?.(this.target.z);
     this.start();
   }
+  explore() {
+    this.overview();
+    if(this.width < 610 && this.height > this.width*1.18) {
+      this.target={x:W*.43,y:H*.53,z:2.25};
+      this.bound();
+      this.camera={...this.target};
+    }
+    this.start();
+  }
   focus(id:number) {
     this.entrance=false;
     const [x,y]=landmarkPositions[id]!;
@@ -220,8 +242,9 @@ export class WinterWorld {
     this.onZoom?.(next);
     this.start();
   }
-  finale(time:number) {
+  finale(time:number,light=6) {
     this.ending=time;
+    this.finalLight=light<0?6:light;
     if(!this.dragon.getAttribute('src')) this.dragon.src='./art/dragon.webp';
     this.start();
   }
@@ -256,13 +279,27 @@ export class WinterWorld {
     ctx.fillStyle='#101e30';
     ctx.fillRect(0,0,this.width,this.height);
     if(!this.ready) return;
+    const cover=Math.max(this.width/W,this.height/H);
+    ctx.globalAlpha=.21;
+    ctx.drawImage(this.backdrop,(this.width-W*cover)/2,(this.height-H*cover)/2,W*cover,H*cover);
+    ctx.globalAlpha=1;
+    const lightKey=this.found.join(',');
+    if(this.paintedKey!==lightKey){
+      const still=this.still.getContext('2d');
+      if(still) paintedCity(still,this.image,this.found,count/7,0,false);
+      this.paintedKey=lightKey;
+    }
     const scale=this.fit*this.camera.z;
     const tx=this.width/2-this.camera.x*scale;
     const ty=this.height/2-this.camera.y*scale;
     ctx.save();
     ctx.translate(tx,ty);
     ctx.scale(scale,scale);
-    paintedCity(ctx,this.image,this.found,dramatic?clamp(elapsed/15,.3,1):count/7,time);
+    ctx.drawImage(this.still,0,0);
+    water(ctx,dramatic?clamp(elapsed/15,.3,1):count/7,time);
+    ctx.strokeStyle='#e7c68870';
+    ctx.lineWidth=1.2/scale;
+    ctx.strokeRect(0,0,W,H);
     if(!this.calm){
       this.activity(ctx,time,count);
       if(dramatic) this.cinematic(ctx,elapsed);
@@ -347,15 +384,21 @@ export class WinterWorld {
     const length=Math.floor(progress*(streets.length-1))+1;
     ctx.beginPath();
     streets.slice(0,length).forEach(([x,y],i)=>{if(i===0) ctx.moveTo(x!*W,y!*H);else ctx.lineTo(x!*W,y!*H);});
+    const from=streets[length-1]!;
+    const to=streets[length]??from;
+    const mix=progress*(streets.length-1)-length+1;
+    const tip=[(from[0]!+(to[0]!-from[0]!)*mix)*W,(from[1]!+(to[1]!-from[1]!)*mix)*H];
+    ctx.lineTo(tip[0]!,tip[1]!);
     ctx.globalCompositeOperation='screen';
     ctx.strokeStyle=`rgba(255,200,116,${(1-progress*.55)*.76})`;
     ctx.shadowColor='#ffad51';
     ctx.shadowBlur=15;
     ctx.lineWidth=4;
     ctx.stroke();
+    if(progress>0 && progress<1) glow(ctx,tip[0]!,tip[1]!,35,'#ffd989',.78);
     const climb=clamp(elapsed/3,0,1);
     if(elapsed<4.2) {
-      const [x,y]=landmarkPositions[this.found.lastIndexOf(true)]!;
+      const [x,y]=landmarkPositions[this.finalLight]!;
       glow(ctx,x*W,y*H-climb*125,16+climb*10,'#ffe19b',0.95*(1-climb*.65));
     }
     ctx.restore();

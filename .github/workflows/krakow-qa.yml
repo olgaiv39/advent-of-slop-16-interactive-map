@@ -51,6 +51,7 @@ jobs:
       - name: Stage browser screenshots and the exact postcard
         run: |
           mkdir -p qa-output/parts
+          find qa-output/parts -type f -delete
           split -b 500000 -d -a 3 qa-output/winter-postcard.png qa-output/parts/postcard-
           split -b 500000 -d -a 3 public/preview.png qa-output/parts/preview-
           sha256sum public/preview.png qa-output/winter-postcard.png > qa-output/sha256.txt

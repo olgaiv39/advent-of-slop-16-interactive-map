@@ -52,7 +52,7 @@ app.innerHTML=`
         <div class="map-caption"><span class="overline">THE OLD CITY</span><p>Follow the lanterns.</p></div>
         <div class="map-tools" aria-label="Map controls">
           <button type="button" data-action="zoom-out" aria-label="Zoom out">−</button>
-          <button type="button" data-action="overview" aria-label="Return to overview" title="Overview">⌖</button>
+          <button type="button" data-action="overview" aria-label="Return to overview" title="Overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m12 7 5 5-5 5-5-5Z" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></button>
           <button type="button" data-action="zoom-in" aria-label="Zoom in">+</button>
         </div>
       </div>
@@ -141,7 +141,7 @@ function showMap() {
   save();
   world.finale(-1);
   chooseView('map');
-  world.overview();
+  world.explore();
   world.update();
   mapHud.querySelector('.map-caption p')!.textContent=count()===7?'Kraków is alight.':'Follow the lanterns.';
   const old=mapHud.querySelector('.map-ending');
@@ -258,7 +258,7 @@ function beginEnding() {
   if(dialog.open) dialog.close();
   chooseView('ending');
   world.overview();
-  world.finale(performance.now());
+  world.finale(performance.now(),lastLight);
   ending.innerHTML=`<div class="ending-scene"><p class="overline">THE OLD CITY AWAKENS</p>${html('Skip sequence','skip-ending','quiet')}</div>`;
   audio.finish();
   if(calm()) finishEnding();

@@ -180,9 +180,28 @@ async function testJourney(browser,width,height) {
   }
   await page.getByRole('button',{name:/Begin journey/}).click();
   await waitMap(page);
-  await page.locator('.map-marker').first().waitFor();
-  assert.equal(await page.locator('.map-marker:visible').count(),7);
+  await page.locator('.map-marker:visible').first().waitFor();
   if(screen||mobile) await shot(page,screen?'city-initial':'city-mobile');
+  await button(page,'Return to overview').click();
+  await page.waitForFunction(()=>Array.from(document.querySelectorAll('.map-marker')).every(node=>!node.hidden));
+  assert.equal(await page.locator('.map-marker:visible').count(),7);
+  if(mobile){
+    const cdp=await context.newCDPSession(page);
+    const rect=await page.locator('.world-stage').boundingBox();
+    const x=rect.x+rect.width/2,y=rect.y+rect.height*.42;
+    const position=await page.evaluate(()=>{
+      const points=[...document.querySelectorAll('.map-marker')].slice(0,2).map(node=>new DOMMatrix(getComputedStyle(node).transform).m41);
+      return Math.abs(points[1]-points[0]);
+    });
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x-34,y,id:1},{x:x+34,y,id:2}]});
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x-94,y:y-18,id:1},{x:x+94,y:y+18,id:2}]});
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await page.waitForFunction(old=>{
+      const points=[...document.querySelectorAll('.map-marker')].slice(0,2).map(node=>parseFloat(node.style.transform.split('(')[1]));
+      return Math.abs(points[1]-points[0])>old+12;
+    },position);
+    await button(page,'Return to overview').click();
+  }
   await layout(page);
   const order=width<500?[6,4,0,3,1,5,2]:[0,1,2,3,4,5,6];
   for(const [step,index] of order.entries()){
