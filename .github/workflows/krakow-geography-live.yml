@@ -41,4 +41,4 @@ jobs:
             "$RUNNER_TEMP/krakow-browser/node_modules/.bin/playwright" install --with-deps chromium
           fi
       - name: Explore the revised city and complete a live puzzle in Chromium
-        run: node qa-output/geography.cjs
+        run: node qa-output/geography-live.cjs
