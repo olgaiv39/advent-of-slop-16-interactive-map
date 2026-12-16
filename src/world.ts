@@ -67,7 +67,7 @@ export class WinterWorld {
   private ready=false;
   private camera:Camera={x:W/2,y:H/2,z:1};
   private target:Camera={...this.camera};
-  private entrance=false;
+  private framing:'opening'|'river'|undefined;
   private width=0;
   private height=0;
   private density=1;
@@ -170,7 +170,7 @@ export class WinterWorld {
     this.canvas.width=Math.round(this.width*this.density);
     this.canvas.height=Math.round(this.height*this.density);
     this.fit=Math.min(this.width/W,this.height/H);
-    if(this.entrance) this.title();
+    if(this.framing) this.frameIllustration(true);
     else this.bound();
     this.paint(performance.now());
     this.start();
@@ -184,16 +184,33 @@ export class WinterWorld {
     this.target.y=halfHeight>H/2 ? H/2 : clamp(this.target.y,halfHeight,H-halfHeight);
   }
   title() {
-    this.entrance=true;
-    if(!this.fit) return;
-    const wide=this.width>720;
-    this.target={x:W*.53,y:H*(wide?.36:.48),z:Math.max(this.width/W,this.height/H)/this.fit*(wide?1.03:1.02)};
-    this.bound();
-    this.camera={...this.target};
+    this.framing='opening';
+    this.frameIllustration(true);
+  }
+  epilogue() {
+    this.framing='river';
+    this.frameIllustration(this.calm);
+  }
+  private frameIllustration(immediate:boolean) {
+    if(!this.width || !this.height) return;
+    const riverside=this.framing==='river';
+    const wideOpening=this.width>780;
+    if(riverside && this.width<1000) {
+      this.target={x:W/2,y:H/2,z:1};
+    } else {
+      const cover=Math.max(this.width/W,this.height/H);
+      const visibleHeight=this.height/cover;
+      // Frame the Main Square from above the basilica roofs, or follow the bluff down to the river.
+      const north=clamp(H*.294-visibleHeight/2,H*.122,H*.18);
+      const y=riverside?H-visibleHeight/2:wideOpening?north+visibleHeight/2:H*.48;
+      this.target={x:W/2,y,z:cover/this.fit*(wideOpening?1:1.02)};
+      this.bound();
+    }
+    if(immediate) this.camera={...this.target};
     this.start();
   }
   overview(immediate=false) {
-    this.entrance=false;
+    this.framing=undefined;
     this.target={x:W/2,y:H/2,z:1};
     if(immediate) this.camera={...this.target};
     this.onZoom?.(this.target.z);
@@ -209,7 +226,7 @@ export class WinterWorld {
     this.start();
   }
   focus(id:number) {
-    this.entrance=false;
+    this.framing=undefined;
     const [x,y]=landmarkPositions[id]!;
     this.target={x:x*W,y:y*H,z:clamp(Math.max(2.05,Math.max(this.width/W,this.height/H)/this.fit),2.05,3.3)};
     this.bound();

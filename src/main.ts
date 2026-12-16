@@ -55,7 +55,7 @@ app.innerHTML=`
         </div>
         <div class="map-tools" aria-label="Map controls">
           <button type="button" data-action="zoom-out" aria-label="Zoom out">−</button>
-          <button type="button" data-action="overview" aria-label="Return to overview" title="Overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m12 7 5 5-5 5-5-5Z" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></button>
+          <button type="button" data-action="overview" aria-label="Return to overview" title="Overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m12 7 5 5-5 5-5-5Z" fill="none" stroke="currentColor" stroke-width="1.3"/></svg><span>Overview</span></button>
           <button type="button" data-action="zoom-in" aria-label="Zoom in">+</button>
         </div>
       </div>
@@ -137,6 +137,7 @@ function showTitle() {
     <div class="cover-credit"><span>AN ILLUSTRATED WINTER ADVENTURE</span><button type="button" data-action="credits">Credits &amp; history</button></div>`;
 }
 function showMap() {
+  const returningFromEnding=view==='ending';
   stopTransition();
   stopPuzzle();
   current=-1;
@@ -144,7 +145,8 @@ function showMap() {
   save();
   world.finale(-1);
   chooseView('map');
-  world.explore();
+  if(returningFromEnding) world.overview(calm());
+  else world.explore();
   world.update();
   mapHud.querySelector('.map-caption p')!.textContent=count()===7?'Kraków is alight.':'Follow the lanterns.';
   const old=mapHud.querySelector('.map-ending');
@@ -260,6 +262,7 @@ function beginEnding() {
   stopPuzzle();
   if(dialog.open) dialog.close();
   chooseView('ending');
+  ending.dataset.phase='sequence';
   world.overview();
   world.finale(performance.now(),lastLight);
   ending.innerHTML=`<div class="ending-scene"><p class="overline">THE OLD CITY AWAKENS</p>${html('Skip sequence','skip-ending','quiet')}</div>`;
@@ -274,6 +277,8 @@ function beginEnding() {
 function finishEnding() {
   clearTimeout(endingTimer);
   world.finale(-1);
+  world.epilogue();
+  ending.dataset.phase='epilogue';
   progress.ending=true;
   save();
   ending.innerHTML=`<div class="ending-card">
