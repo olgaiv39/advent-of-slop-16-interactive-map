@@ -109,6 +109,4 @@ export const sites: Site[] = [
 
 export const cityReference = 'https://whc.unesco.org/en/list/29/';
 export const routeReference = 'https://media.krakow.travel/get/45054#page=3';
-export const landmarkPositions: [number, number][] = [
-  [0.26,0.59],[0.46,0.49],[0.725,0.447],[0.846,0.17],[0.911,0.084],[0.425,0.758],[0.126,0.928],
-];
+export const osmReference = 'https://www.openstreetmap.org/#map=16/50.0579/19.9378';

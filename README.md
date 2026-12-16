@@ -26,8 +26,9 @@ The ending can be skipped or replayed. A completed journey unlocks a 2400 × 160
 
 ## Research and credits
 
-The seven lights and game objects are fictional. The old town, city walls and landmarks follow a compressed version of Kraków’s actual layout, interpreted as a painted panorama. No external map tiles or geodata are shipped.
+The seven lights and game objects are fictional. The tall illustrated map follows the Royal Route from the northern walls through the Main Square, Plac Wszystkich Świętych and the Grodzka church precinct to Wawel Hill. Kanonicza approaches the hill from the west, and the Vistula passes below Smocza Jama. Distances and building footprints are stylized. Use **Street names** to inspect the route on the map. No map tiles or geodata are shipped.
 
+- [OpenStreetMap contributors · street geography](https://www.openstreetmap.org/#map=16/50.0579/19.9378) and [the municipal plan around Plac Wszystkich Świętych](https://bip.krakow.pl/plik.php?wer=0&zalShow=1&zid=117321)
 - [UNESCO · Historic Centre of Kraków](https://whc.unesco.org/en/list/29/) and [Kraków’s Old Town map](https://media.krakow.travel/get/45054#page=3)
 - [City of Kraków · Old Town and the Main Square](https://www.krakow.pl/start/11175%2Cartykul%2Cstare_miasto.html) and [Sukiennice](https://www.krakow.pl/instcbi/11195%2Cinst%2C4847%2C306%2Cinstcbi.html)
 - [City of Kraków · The hejnał](https://www.krakow.pl/instcbi/72182/inst/16423/1803/Hejnal.html) and [the tower](https://krakow.pl/getHtml?dok_id=255809)

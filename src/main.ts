@@ -1,5 +1,5 @@
 import './style.css';
-import { cityReference, routeReference, sites } from './places';
+import { cityReference, osmReference, routeReference, sites } from './places';
 import { beginnings, fresh, loadProgress, persist } from './save';
 import { WinterWorld } from './world';
 import { WinterAudio } from './audio';
@@ -49,7 +49,10 @@ app.innerHTML=`
       <div class="cover-shade" aria-hidden="true"></div>
       <section class="opening" aria-labelledby="opening-title"></section>
       <div class="map-hud" hidden>
-        <div class="map-caption"><span class="overline">THE OLD CITY</span><p>Follow the lanterns.</p></div>
+        <div class="map-caption"><span class="overline">THE OLD CITY</span><p>Follow the lanterns.</p>
+          <button type="button" class="map-names" data-action="street-names" aria-pressed="false">Street names</button>
+          <a class="map-credit" href="${osmReference}" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>
+        </div>
         <div class="map-tools" aria-label="Map controls">
           <button type="button" data-action="zoom-out" aria-label="Zoom out">−</button>
           <button type="button" data-action="overview" aria-label="Return to overview" title="Overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m12 7 5 5-5 5-5-5Z" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></button>
@@ -300,8 +303,8 @@ function settings() {
     </div>`);
 }
 function credits() {
-  panel('The city and the story',`<p class="dialog-lede">The seven lights, symbols, and puzzles are original fiction. The city follows Kraków’s historic Royal Route in a compressed, hand-illustrated view.</p>
-    <ul class="credit-list"><li><a href="${cityReference}" target="_blank" rel="noopener noreferrer">UNESCO · Historic Centre of Kraków ↗</a></li><li><a href="${routeReference}" target="_blank" rel="noopener noreferrer">Kraków tourism · Old Town map ↗</a></li>
+  panel('The city and the story',`<p class="dialog-lede">The seven lights, symbols, and puzzles are original fiction. The city follows Kraków’s historic Royal Route in a hand-illustrated view, with the Grodzka Street blocks separating Rynek Główny from Wawel Hill.</p>
+    <ul class="credit-list"><li><a href="${cityReference}" target="_blank" rel="noopener noreferrer">UNESCO · Historic Centre of Kraków ↗</a></li><li><a href="${routeReference}" target="_blank" rel="noopener noreferrer">Kraków tourism · Old Town map ↗</a></li><li><a href="${osmReference}" target="_blank" rel="noopener noreferrer">Street geography · © OpenStreetMap contributors ↗</a></li>
     ${sites.map(s=>`<li><a href="${s.source}" target="_blank" rel="noopener noreferrer">${s.name} · Historical reference ↗</a></li>`).join('')}</ul>
     <p class="dialog-lede">Original gouache-style illustrations made with OpenAI image generation. Original procedural music and sound. Advent of AI Slop, Day 16.</p>`);
 }
@@ -327,7 +330,7 @@ async function download() {
 }
 function postcard() {
   if(count()!==7) return;
-  panel('A winter postcard',`<img class="postcard-sample" src="./art/river.webp" alt="Painted winter view of Wawel from the Vistula">
+  panel('A winter postcard',`<img class="postcard-sample" src="./art/krakow.webp" alt="Painted view of Kraków from the northern walls to the Vistula">
     <p class="dialog-lede">Download the illuminated city as a 2400 × 1600 PNG.</p>
     <label class="postcard-check"><input type="checkbox" name="postcard-text" checked> Include the title and greeting</label>
     <p data-postcard-status role="status"></p><div class="dialog-actions">${html('Download PNG','download','primary')}</div>`);
@@ -352,6 +355,12 @@ game.addEventListener('click',event=>{
   else if(action==='zoom-in') world.zoom(1.27);
   else if(action==='zoom-out') world.zoom(.79);
   else if(action==='overview') world.overview();
+  else if(action==='street-names'){
+    world.showStreetNames=!world.showStreetNames;
+    button.setAttribute('aria-pressed',String(world.showStreetNames));
+    world.update();
+    if(world.showStreetNames) announcement.textContent='Map labels include Grodzka, Plac Wszystkich Świętych, Saints Peter and Paul, St. Andrew’s Church, Kanonicza, Planty and the Vistula.';
+  }
   else if(action==='hint'){
     const site=sites[current];
     if(!site) return;
