@@ -1,0 +1,41 @@
+name: Play the deployed Kraków adventure
+on:
+  push:
+    branches: [krakow-release-qa]
+    paths: [.github/workflows/krakow-live.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    env:
+      LIVE_URL: https://olgaiv39.github.io/advent-of-slop-16-interactive-map/
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Verify the deployed release assets
+        run: |
+          echo 'Expected application commit: 395b02c83a4301e3c37b5212d876d4b01be85f2c'
+          for attempt in {1..18}; do
+            if curl -fsSL --max-time 10 "$LIVE_URL?revision=395b02c83a4301e3c37b5212d876d4b01be85f2c-$attempt" -o /tmp/krakow-live.html &&
+              grep -Fq 'assets/index-CvjHx1Fy.js' /tmp/krakow-live.html; then
+              break
+            fi
+            sleep 7
+          done
+          grep -F 'assets/index-CvjHx1Fy.js' /tmp/krakow-live.html
+          grep -F '<advent-badge day="16" name="Interactive map"></advent-badge>' /tmp/krakow-live.html
+          curl -fsSL --max-time 15 "${LIVE_URL}art/krakow.webp?revision=395b02c83a4301e3c37b5212d876d4b01be85f2c" -o /tmp/krakow-live.webp
+          curl -fsSL --max-time 15 "${LIVE_URL}preview.png?revision=395b02c83a4301e3c37b5212d876d4b01be85f2c" -o /tmp/krakow-live-preview.png
+          echo 'c0641e069d539faaa59a6f7fa407d5d5059643266d837f2b896e438c1cf7681d  /tmp/krakow-live.webp' | sha256sum -c
+          echo 'f80c38dbcdc1bd599f8172891d4368b173d54ce287a8102b0082a6c5d93e4095  /tmp/krakow-live-preview.png' | sha256sum -c
+      - name: Solve the market puzzle on public Pages in Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/krakow-live-browser" playwright
+          export NODE_PATH="$RUNNER_TEMP/krakow-live-browser/node_modules"
+          if command -v google-chrome >/dev/null; then
+            export CHROME_BIN="$(command -v google-chrome)"
+          else
+            "$RUNNER_TEMP/krakow-live-browser/node_modules/.bin/playwright" install --with-deps chromium
+          fi
+          timeout 55s node qa-output/play.cjs
