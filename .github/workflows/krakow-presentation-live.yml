@@ -1,8 +1,8 @@
-name: Verify the published Kraków geography
+name: Verify the finished Kraków presentation
 on:
   push:
     branches: [krakow-presentation-qa]
-    paths: [.github/workflows/krakow-presentation-live.yml]
+    paths: [.github/workflows/krakow-presentation-live.yml, qa-output/presentation-live.cjs]
 permissions:
   contents: read
 jobs:

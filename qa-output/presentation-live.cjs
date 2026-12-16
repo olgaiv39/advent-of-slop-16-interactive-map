@@ -391,17 +391,25 @@ async function liveCinematic(browser) {
   await checkRiverFrame(page);
   assert.equal(await page.evaluate(()=>window.audioStarts),0);
   await button(page,'Save a winter postcard').click();
-  const viewer=await context.newPage();
+  await page.bringToFront();
+  const files=[];
   for(const withText of [true,false]){
     if(!withText) await page.getByRole('checkbox',{name:'Include the title and greeting'}).uncheck();
-    const event=page.waitForEvent('download');
-    await button(page,'Download PNG').click();
-    const download=await event;
+    console.log('Downloading the live postcard '+(withText?'with lettering.':'without lettering.'));
+    const [download]=await Promise.all([
+      page.waitForEvent('download',{timeout:15000}),
+      button(page,'Download PNG').click(),
+    ]).catch(async error=>{
+      error.message+=' Download status: '+await page.locator('[data-postcard-status]').innerText();
+      throw error;
+    });
     assert.equal(download.suggestedFilename(),'seven-lights-krakow-postcard.png');
     const file=withText?'qa-output/live-postcard.png':'qa-output/live-postcard-text-free.png';
     await download.saveAs(file);
-    await verifyPostcardImage(viewer,file);
+    files.push(file);
   }
+  const viewer=await context.newPage();
+  for(const file of files) await verifyPostcardImage(viewer,file);
   await context.close();
   console.log('Both postcard options downloaded and decoded at 2400 × 1600 on GitHub Pages.');
   console.log('The full cinematic traced Grodzka to Wawel and flew the dragon from the river above the castle. The ending reached its epilogue with sound off.');
@@ -412,7 +420,7 @@ async function main(){
   const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,args:['--no-sandbox']});
   try {
     if(process.env.LIVE_URL){
-      const {page}=await session(browser,1440,900);
+      const {page,context}=await session(browser,1440,900);
       await ready(page);
       await checkFraming(page,'title',true);
       await page.getByRole('button',{name:/Begin journey/}).click();
@@ -424,6 +432,8 @@ async function main(){
       await solve(page,0);
       await page.locator('.reward').waitFor();
       assert.equal((await saveData(page)).found[0],true);
+      await context.close();
+      console.log('Desktop opening, overview and market puzzle verified live.');
       const mobile=await session(browser,390,844);
       await ready(mobile.page);
       await checkFraming(mobile.page,'title',false);
@@ -434,6 +444,7 @@ async function main(){
       await mobile.page.getByRole('heading',{name:'Smocza Jama',exact:true}).waitFor();
       await layout(mobile.page);
       await mobile.context.close();
+      console.log('Mobile opening, overview and Smocza Jama hotspot verified live.');
       await liveCinematic(browser);
       assert.deepEqual(logFailures,empty);
       console.log('Production HTTPS 200. Painted city, inspected market, completed lantern network and saved the first light.');
