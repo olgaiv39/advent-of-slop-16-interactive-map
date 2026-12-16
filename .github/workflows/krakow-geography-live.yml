@@ -1,0 +1,44 @@
+name: Verify the published Kraków geography
+on:
+  push:
+    branches: [krakow-geography-qa]
+    paths: [.github/workflows/krakow-geography-live.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      LIVE_URL: https://olgaiv39.github.io/advent-of-slop-16-interactive-map/
+      CITY_SHA: 24b01c032e2ec3723f7e35d47fd42bde55e43b9a52f7a5e9ccd83f28bae0d754
+      PREVIEW_SHA: fbe94e06b186a1110d2c79d75b2a7b64183efb0e9a3985c3e3d2587f4cc867c8
+      APP_ASSET: index-B0UDibBj.js
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Confirm the live entry point, revised artwork, and share preview
+        run: |
+          for i in {1..18}; do
+            curl -fsS --max-time 10 "${LIVE_URL}?verify=${GITHUB_SHA}" -o "$RUNNER_TEMP/krakow.html" &&
+            grep -F "$APP_ASSET" "$RUNNER_TEMP/krakow.html" &&
+            grep -F '<advent-badge day="16" name="Interactive map"></advent-badge>' "$RUNNER_TEMP/krakow.html" &&
+            curl -fsS --max-time 10 "${LIVE_URL}art/krakow.webp?verify=${GITHUB_SHA}" -o "$RUNNER_TEMP/krakow.webp" &&
+            echo "$CITY_SHA  $RUNNER_TEMP/krakow.webp" | sha256sum -c - &&
+            curl -fsS --max-time 10 "${LIVE_URL}preview.png?verify=${GITHUB_SHA}" -o "$RUNNER_TEMP/preview.png" &&
+            echo "$PREVIEW_SHA  $RUNNER_TEMP/preview.png" | sha256sum -c - && exit 0
+            sleep 7
+          done
+          exit 1
+      - name: Install Chromium test driver in the temporary runner directory
+        run: |
+          npm install --prefix "$RUNNER_TEMP/krakow-browser" playwright
+          echo "NODE_PATH=$RUNNER_TEMP/krakow-browser/node_modules" >> "$GITHUB_ENV"
+          if command -v google-chrome >/dev/null; then
+            echo "CHROME_BIN=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          else
+            "$RUNNER_TEMP/krakow-browser/node_modules/.bin/playwright" install --with-deps chromium
+          fi
+      - name: Explore the revised city and complete a live puzzle in Chromium
+        run: node qa-output/geography-live.cjs
