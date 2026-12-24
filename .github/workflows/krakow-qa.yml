@@ -1,10 +1,8 @@
 name: Test and capture the Kraków adventure
 on:
-  push:
-    branches: [krakow-release-qa]
-    paths: [src/**, index.html, public/art/**, qa-output/play.cjs, .github/workflows/krakow-qa.yml]
+  workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: krakow-preflight
   cancel-in-progress: true
@@ -14,6 +12,8 @@ jobs:
     timeout-minutes: 9
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
@@ -55,9 +55,11 @@ jobs:
           split -b 500000 -d -a 3 qa-output/winter-postcard.png qa-output/parts/postcard-
           split -b 500000 -d -a 3 public/preview.png qa-output/parts/preview-
           sha256sum public/preview.png qa-output/winter-postcard.png > qa-output/sha256.txt
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add public/preview.png qa-output/*.jpg qa-output/parts qa-output/sha256.txt
-          if git diff --cached --quiet; then exit 0; fi
-          git commit -m 'Capture verified Kraków browser screenshots and postcard'
-          git push origin HEAD:krakow-release-qa
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
+        if: always()
+        with:
+          name: krakow-qa-evidence
+          path: |
+            qa-output/
+            public/preview.png
+          retention-days: 10
