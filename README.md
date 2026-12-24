@@ -42,3 +42,7 @@ pnpm preview
 The Vite and TypeScript starter remains a static application. Canvas 2D handles the bounded map camera, capping its device pixel ratio while drawing snow, movement, illumination and the postcard. Native HTML controls support keyboard and touch, while SVG provides exact puzzle geometry. Close-ups and the puzzle code load on demand. The template’s Advent badge and GitHub Actions Pages workflow are retained.
 
 Codex implemented the game with an OpenAI GPT-6 family coding model. The exact model variant and token usage measurement were unavailable.
+
+## Docker
+
+Run `docker compose up --build` to serve the production build locally. See the [Docker guide](docs/docker.md) for the port, development and validation commands.
