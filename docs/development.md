@@ -6,10 +6,11 @@ Use Node from `.nvmrc` and pnpm from `package.json` (pnpm@11.5.2). Install depen
 
 ## Checks
 
-- The runtime and build checks run through CI.
+- `pnpm test` runs the deterministic puzzle, geometry, save and workbench tests.
 
 CI validates the compiled HTML, repository-relative entry assets, Advent badge and social preview. Browser checks use Playwright 1.58.2 and the hosted Ubuntu Chrome build (the runner version is logged) at the GitHub Pages repository subpath. Browser checks cover 1440 × 900 and 390 × 844.
 
+The browser journey plays all seven workbenches in silence at both sizes. It also checks partial restoration after reload, replay, and the ending. Verification fixtures are kept under `tests/`.
 
 To run the smoke test locally, install `playwright@1.58.2` with npm in a temporary directory, run its `playwright install chromium`, and set `NODE_PATH` to that directory’s `node_modules`. Build the site, copy `dist` into a directory named `advent-of-slop-16-interactive-map` under the HTTP server root, and run `node scripts/ci-browser.cjs http://127.0.0.1:4173/advent-of-slop-16-interactive-map/`. Set `VITE_SITE_URL` to the canonical Pages URL when building for release.
 

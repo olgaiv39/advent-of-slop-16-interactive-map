@@ -1,6 +1,6 @@
 import './style.css';
 import { cityReference, osmReference, routeReference, sites } from './places';
-import { beginnings, fresh, loadProgress, persist } from './save';
+import { collectLight, fresh, loadProgress, persist, readyToEnd, resetPuzzle } from './save';
 import { WinterWorld } from './world';
 import { WinterAudio } from './audio';
 
@@ -148,10 +148,10 @@ function showMap() {
   if(returningFromEnding) world.overview(calm());
   else world.explore();
   world.update();
-  mapHud.querySelector('.map-caption p')!.textContent=count()===7?'Kraków is alight.':'Follow the lanterns.';
+  mapHud.querySelector('.map-caption p')!.textContent=readyToEnd(progress)?'Kraków is alight.':'Follow the lanterns.';
   const old=mapHud.querySelector('.map-ending');
   if(old) old.remove();
-  if(count()===7) mapHud.insertAdjacentHTML('beforeend',`<div class="map-ending">${html('Winter postcard','postcard','primary')}${html('Replay ending','ending','quiet')}</div>`);
+  if(readyToEnd(progress)) mapHud.insertAdjacentHTML('beforeend',`<div class="map-ending">${html('Winter postcard','postcard','primary')}${html('Replay ending','ending','quiet')}</div>`);
   area.focus({preventScroll:true});
   window.scrollTo(0,0);
 }
@@ -237,27 +237,26 @@ function showReward(index:number, justCollected:boolean) {
   puzzle.hidden=true;
   reward.hidden=false;
   scene.classList.add('restored');
-  reward.innerHTML=`<div class="reward-star">${diamond}</div><p class="overline">${justCollected?'LIGHT RESTORED':'LIGHT IN YOUR JOURNAL'}</p><h3>${lightLabel(site.light)}</h3><p>${site.restored}</p>${html(count()===7?'Watch the city awaken':'Return to the city →',count()===7?'ending':'map','primary')}`;
+  reward.innerHTML=`<div class="reward-star">${diamond}</div><p class="overline">${justCollected?'LIGHT RESTORED':'LIGHT IN YOUR JOURNAL'}</p><h3>${lightLabel(site.light)}</h3><p>${site.restored}</p>${html(readyToEnd(progress)?'Watch the city awaken':'Return to the city →',readyToEnd(progress)?'ending':'map','primary')}`;
   const button=scene.querySelector('[data-action="reset-puzzle"]');
   if(button) button.textContent='Replay puzzle';
   if(justCollected) reward.querySelector<HTMLElement>('button')?.focus({preventScroll:true});
 }
 function collect(index:number) {
-  const already=progress.found[index];
-  progress.found[index]=true;
+  const newlyCollected=collectLight(progress,index);
   replaying=false;
   lastLight=index;
   save();
-  if(!already) {
+  if(newlyCollected) {
     audio.discovery();
     announcement.textContent=`${lightLabel(sites[index]!.light)} collected. ${count()} of 7.`;
   }
   sync();
-  showReward(index,!already);
-  if(count()===7 && !already && !progress.ending) rewardTimer=window.setTimeout(beginEnding,2200);
+  showReward(index,newlyCollected);
+  if(readyToEnd(progress) && newlyCollected && !progress.ending) rewardTimer=window.setTimeout(beginEnding,2200);
 }
 function beginEnding() {
-  if(count()!==7) return;
+  if(!readyToEnd(progress)) return;
   stopTransition();
   stopPuzzle();
   if(dialog.open) dialog.close();
@@ -297,7 +296,7 @@ function journal() {
     <div class="journal-entry ${progress.found[i]?'lit':''}">
     <button type="button" class="journal-place" data-site="${i}">${lantern}<span><b>${site.name}</b><small>${lightLabel(site.light)} · ${progress.found[i]?'Restored':progress.visited[i]?'Unfinished':'Unvisited'}</small></span><i aria-hidden="true">↗</i></button>
     ${progress.visited[i]?`<details><summary>Journal notes</summary><p>${site.note} <a href="${site.source}" target="_blank" rel="noopener noreferrer">Source ↗</a></p>${progress.seen[i]!.map(n=>`<p><b>${site.objects[n]!.name}.</b> ${site.objects[n]!.detail}</p>`).join('')}</details>`:''}</div>`).join('')}</div>
-    <div class="dialog-actions">${html('Credits & history','credits','quiet')}${count()===7?html('Save postcard','postcard','primary'):''}</div>`);
+    <div class="dialog-actions">${html('Credits & history','credits','quiet')}${readyToEnd(progress)?html('Save postcard','postcard','primary'):''}</div>`);
 }
 function settings() {
   panel('Sound & movement',`<p class="dialog-lede">Every puzzle works in silence.</p><div class="settings">
@@ -334,7 +333,7 @@ async function download() {
   } finally {button.disabled=false;}
 }
 function postcard() {
-  if(count()!==7) return;
+  if(!readyToEnd(progress)) return;
   panel('A winter postcard',`<img class="postcard-sample" src="./art/krakow.webp" alt="Painted view of Kraków from the northern walls to the Vistula">
     <p class="dialog-lede">Download the illuminated city as a 2400 × 1600 PNG.</p>
     <label class="postcard-check"><input type="checkbox" name="postcard-text" checked> Include the title and greeting</label>
@@ -375,8 +374,7 @@ game.addEventListener('click',event=>{
     hintNode.textContent=site.hints[Math.min(hint++,2)]!;
     button.textContent=hint<3?'Another hint':'Hint';
   } else if(action==='reset-puzzle'){
-    if(current<0) return;
-    progress.puzzles[current]=[...beginnings[current]!];
+    if(!resetPuzzle(progress,current)) return;
     save();
     showScene(current,true);
   } else if(action==='journal') journal();
