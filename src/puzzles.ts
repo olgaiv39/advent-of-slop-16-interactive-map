@@ -1,5 +1,6 @@
-import { net, gears, centers, gearNames, beam, beamStart, beamTarget, mirrorPoints, mirrorVector } from './geometry';
-import { notes, phrase, type WinterAudio } from './audio';
+import { net, gears, centers, gearNames, beam, beamStart, beamTarget, mirrorPoints, mirrorVector } from './geometry.ts';
+import { notes, phrase, type WinterAudio } from './audio.ts';
+import { enterSymbol, isMosaicPiece, memory, mosaicTurns, placeShard, puzzleComplete, sequence, turnSetting, undoSymbol } from './puzzle-model.ts';
 
 const glyphPaths = [
   'M12 2l2.5 6.7 7 .3-5.3 4.5 1.8 7-6-4-6 4 1.8-7L2.5 9l7-.3z',
@@ -16,12 +17,8 @@ export function glyph(index:number, extra='') {
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}><path d="${glyphPaths[index]}"/></svg>`;
 }
 const mosaicMotifs=[6,1,0,5,4,7];
-const mosaicTurns=[3,0,1,2,3,0];
 const glassMotifs=[5,4,1,0];
-const glassSolution=[0,1,0,2,3,2,0,1,0];
-const memory=[0,1,2,3,4];
 const directionNames=['up','right','down','left'];
-const matches=(state:number[],answer:number[])=>state.length===answer.length && answer.every((value,i)=>value===state[i]);
 export type PuzzleContext = {state: number[]; save: () => void; solve: () => void; audio: WinterAudio};
 const say=(label:string)=>`<p class="puzzle-status" role="status">${label}</p>`;
 const action=(label:string, id:string)=>`<button type="button" class="button small-button" data-do="${id}">${label}</button>`;
@@ -48,11 +45,9 @@ export function mountPuzzle(host:HTMLElement, site:number, context:PuzzleContext
   let previewTimer:number | undefined;
   let pointer:{id:number;x:number;y:number;piece:number;moved:boolean}|undefined;
   const place=(piece:number,slot:number)=>{
-    const occupant=state.slice(0,6).indexOf(slot);
-    const prior=state[piece]!;
-    if(occupant>=0 && occupant!==piece) state[occupant]=prior;
-    state[piece]=slot;
+    if(!placeShard(state,piece,slot)) return false;
     selected=piece;
+    return true;
   };
   function render(focus?:string) {
     let html='';
@@ -110,17 +105,10 @@ export function mountPuzzle(host:HTMLElement, site:number, context:PuzzleContext
     const turn=state[piece+6]!;
     return `<span class="shard amber-${piece}" style="--turn:${turn}">${glyph(mosaicMotifs[piece]!)}<i class="amber-dot"></i></span>`;
   }
-  function correct() {
-    return site===0 ? net(state).done
-      : site===1 ? mosaicTurns.every((angle,i)=>state[i]===i && state[i+6]===angle)
-      : site===4 ? gears(state).done
-      : site===5 ? matches(state,glassSolution)
-      : site===6 && beam(state).done;
-  }
   function finish(command?:string) {
     context.save();
     render(command);
-    if(correct()) context.solve();
+    if(!sequence(site) && puzzleComplete(site,state)) context.solve();
   }
   function handle(event:MouseEvent) {
     const btn=(event.target as Element).closest<HTMLButtonElement>('[data-do]');
@@ -129,27 +117,25 @@ export function mountPuzzle(host:HTMLElement, site:number, context:PuzzleContext
     const [type,raw]=command.split('-');
     const index=Number(raw);
     message='';
-    if(type==='tile') state[index]=(state[index]!+1)%4;
-    else if(type==='pane') state[index]=(state[index]!+1)%4;
-    else if(type==='gear') state[index]=(state[index]!+1)%4;
-    else if(type==='mirror') state[index]=(state[index]!+1)%4;
-    else if(type==='piece') selected=index;
-    else if(type==='slot') {
-      const occupant=state.slice(0,6).indexOf(index);
-      if(occupant!==-1 && state[selected]===index) selected=occupant;
-      else place(selected,index);
-    }
-    else if(type==='rotate') state[selected+6]=(state[selected+6]!+1)%4;
-    else if(type==='lift') state[selected]=-1;
+    if(type==='tile'||type==='pane'||type==='gear'||type==='mirror'){
+      if(!turnSetting(state,index)) return;
+    } else if(type==='piece'){
+      if(!isMosaicPiece(index)) return;
+      selected=index;
+    } else if(type==='slot') {
+      if(!place(selected,index)) return;
+    } else if(type==='rotate') turnSetting(state,selected+mosaicTurns.length);
+    else if(type==='lift') placeShard(state,selected,-1);
     else if(type==='note'||type==='rune') {
-      const limit=site===2 ? phrase.length : memory.length;
-      if(state.length>=limit) {message='The line is full. Check it or undo the last entry.';render(command);return;}
+      const result=enterSymbol(site,state,index);
+      if(result==='full') {message='The line is full. Check it or undo the last entry.';render(command);return;}
+      if(result!=='added') return;
       if(type==='note') audio.note(index);
-      state.push(index);
-    } else if(type==='undo') state.pop();
+    } else if(type==='undo') undoSymbol(site,state);
     else if(type==='check') {
-      const answer=site===2?phrase:memory;
-      if(matches(state,answer)){context.save();context.solve();return;}
+      const answer=sequence(site);
+      if(!answer) return;
+      if(puzzleComplete(site,state)){context.save();context.solve();return;}
       message=state.length<answer.length?'There are still empty places in the line.':'A few places disagree with the clues. You can undo entries or reset the line.';
     } else if(type==='listen') {
       if(previewTimer!==undefined) window.clearTimeout(previewTimer);
@@ -168,8 +154,9 @@ export function mountPuzzle(host:HTMLElement, site:number, context:PuzzleContext
   }
   function down(event:PointerEvent) {
     const element=(event.target as Element).closest<HTMLButtonElement>('[data-piece]');
-    if(!element || site!==1) return;
-    pointer={id:event.pointerId,x:event.clientX,y:event.clientY,piece:Number(element.dataset.piece),moved:false};
+    const piece=Number(element?.dataset.piece);
+    if(pointer || site!==1 || !isMosaicPiece(piece)) return;
+    pointer={id:event.pointerId,x:event.clientX,y:event.clientY,piece,moved:false};
   }
   function move(event:PointerEvent) {
     if(!pointer || pointer.id!==event.pointerId) return;
@@ -192,12 +179,18 @@ export function mountPuzzle(host:HTMLElement, site:number, context:PuzzleContext
     }
     return best;
   }
+  function clearDrag() {
+    if(!pointer) return;
+    const {id}=pointer;
+    pointer=undefined;
+    if(host.hasPointerCapture(id)) host.releasePointerCapture(id);
+    host.querySelector('.snap')?.classList.remove('snap');
+  }
   function up(event:PointerEvent) {
     if(!pointer || pointer.id!==event.pointerId) return;
     const drag=pointer;
-    pointer=undefined;
-    if(host.hasPointerCapture(event.pointerId)) host.releasePointerCapture(event.pointerId);
-    if(event.type==='pointercancel') {host.querySelector('.snap')?.classList.remove('snap');return;}
+    clearDrag();
+    if(event.type==='pointercancel') return;
     if(drag.moved) {
       const target=nearest(event.clientX,event.clientY);
       if(target) place(drag.piece,Number(target.dataset.slot));
@@ -209,6 +202,19 @@ export function mountPuzzle(host:HTMLElement, site:number, context:PuzzleContext
   host.onpointermove=move;
   host.onpointerup=up;
   host.onpointercancel=up;
+  host.onlostpointercapture=event=>{if(pointer?.id===event.pointerId) clearDrag();};
   render();
-  return ()=>{if(previewTimer!==undefined) window.clearTimeout(previewTimer);host.onclick=null;};
+  let disposed=false;
+  return ()=>{
+    if(disposed) return;
+    disposed=true;
+    if(previewTimer!==undefined) window.clearTimeout(previewTimer);
+    clearDrag();
+    host.onclick=null;
+    host.onpointerdown=null;
+    host.onpointermove=null;
+    host.onpointerup=null;
+    host.onpointercancel=null;
+    host.onlostpointercapture=null;
+  };
 }
